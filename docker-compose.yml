@@ -1,0 +1,136 @@
+version: '3.8'
+
+services:
+  # ==============================================================
+  # INFRASTRUCTURE & DATABASES
+  # ==============================================================
+  redis:
+    image: redis:alpine
+    ports:
+      - "6379:6379"
+
+  mongodb:
+    image: mongo:latest
+    ports:
+      - "27017:27017"
+
+  postgresql:
+    image: postgres:15-alpine
+    environment:
+      POSTGRES_USER: postgres
+      POSTGRES_PASSWORD: password
+      POSTGRES_DB: ticketguard_analytics
+    ports:
+      - "5432:5432"
+
+  elasticsearch:
+    image: elasticsearch:8.13.0
+    environment:
+      - discovery.type=single-node
+      - xpack.security.enabled=false
+      - "ES_JAVA_OPTS=-Xms512m -Xmx512m"
+    ports:
+      - "9200:9200"
+
+  zookeeper:
+    image: confluentinc/cp-zookeeper:latest
+    environment:
+      ZOOKEEPER_CLIENT_PORT: 2181
+
+  kafka:
+    image: confluentinc/cp-kafka:latest
+    depends_on:
+      - zookeeper
+    ports:
+      - "9092:9092"
+    environment:
+      KAFKA_ZOOKEEPER_CONNECT: zookeeper:2181
+      KAFKA_ADVERTISED_LISTENERS: PLAINTEXT://kafka:9092
+      KAFKA_OFFSETS_TOPIC_REPLICATION_FACTOR: 1
+
+  # ==============================================================
+  # TICKETGUARD MICROSERVICES
+  # ==============================================================
+  api-gateway:
+    build:
+      context: .
+      args:
+        MODULE_NAME: api-gateway
+    ports:
+      - "8080:8080"
+    environment:
+      - INVENTORY_SERVICE_URL=http://inventory-service:8081
+      - ORDER_SERVICE_URL=http://order-service:8082
+    depends_on:
+      - inventory-service
+      - order-service
+
+  inventory-service:
+    build:
+      context: .
+      args:
+        MODULE_NAME: inventory-service
+    ports:
+      - "8081:8081"
+    environment:
+      - REDIS_HOST=redis
+    depends_on:
+      - redis
+
+  order-service:
+    build:
+      context: .
+      args:
+        MODULE_NAME: order-service
+    ports:
+      - "8082:8082"
+    environment:
+      - MONGO_HOST=mongodb
+      - KAFKA_HOST=kafka
+    depends_on:
+      - mongodb
+      - kafka
+
+  fraud-service:
+    build:
+      context: .
+      args:
+        MODULE_NAME: fraud-service
+    ports:
+      - "8083:8083"
+    environment:
+      - ELASTIC_HOST=http://elasticsearch:9200
+      - KAFKA_HOST=kafka
+    depends_on:
+      - elasticsearch
+      - kafka
+
+  audit-service:
+    build:
+      context: .
+      args:
+        MODULE_NAME: audit-service
+    ports:
+      - "8084:8084"
+    environment:
+      - ELASTIC_HOST=http://elasticsearch:9200
+      - KAFKA_HOST=kafka
+    depends_on:
+      - elasticsearch
+      - kafka
+
+  analytics-service:
+    build:
+      context: .
+      args:
+        MODULE_NAME: analytics-service
+    ports:
+      - "8085:8085"
+    environment:
+      - DB_HOST=postgresql
+      - DB_USER=postgres
+      - DB_PASS=password
+      - KAFKA_HOST=kafka
+    depends_on:
+      - postgresql
+      - kafka

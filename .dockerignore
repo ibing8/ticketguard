@@ -1,0 +1,26 @@
+# Maven directories
+!.mvn/wrapper/maven-wrapper.jar
+!gradle/wrapper/gradle-wrapper.jar
+HELP.md
+.gradle
+
+# IntelliJ directories
+.idea/
+*.iml
+*.iws
+
+# Temporary File directories
+tmp/
+temp/
+
+# Junit reports
+**/TEST*.xml
+
+# Log files
+*.log
+
+# Other unnecessary files
+*.class
+
+# OS Files
+.DS_Store

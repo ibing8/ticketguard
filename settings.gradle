@@ -1,0 +1,8 @@
+rootProject.name = 'ticketguard'
+include 'api-gateway'
+include 'inventory-service'
+include 'order-service'
+include 'fraud-service'
+include 'analytics-service'
+include 'audit-service'
+include 'auth-service'
